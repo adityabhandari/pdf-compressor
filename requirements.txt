@@ -1,0 +1,16 @@
+# Python dependencies for the PDF & image compressor.
+Pillow>=10
+
+# Web GUI (server.py) only -- not needed for the CLI or tkinter GUI.
+# The React frontend loads from a CDN (no npm/build step required).
+fastapi>=0.104
+uvicorn>=0.24
+python-multipart>=0.0.6
+
+# System dependency (NOT a pip package) -- required for PDF compression:
+#   Ghostscript  ->  macOS:  brew install ghostscript
+#                     Ubuntu: sudo apt install ghostscript
+#                     Windows: https://www.ghostscript.com/releases/gsdnld.html
+#
+# tkinter ships with most Python installs; if missing on Linux:
+#   sudo apt install python3-tk

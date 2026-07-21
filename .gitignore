@@ -1,0 +1,18 @@
+# Personal / sample files — do not commit
+original files/
+compressed files/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.env
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF &amp; Image Compressor</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273449;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #4f46e5;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 50% -10%, #1b2540, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 60px; }
+    header h1 { font-size: 26px; margin: 0 0 4px; }
+    header p { color: var(--muted); margin: 0 0 24px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 16px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .check {
+      display: flex; align-items: center; gap: 8px; margin-top: 14px;
+      color: var(--text); font-size: 14px; cursor: pointer; user-select: none;
+    }
+    .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+    select, input[type="number"] {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+      min-width: 140px;
+    }
+    input:disabled { opacity: .5; }
+    .drop {
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 34px 20px;
+      text-align: center;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .drop.drag { border-color: var(--accent); background: rgba(99,102,241,.08); color: var(--text); }
+    .drop.busy { opacity: .55; pointer-events: none; }
+    .drop strong { color: var(--text); }
+    .filelist { list-style: none; padding: 0; margin: 16px 0 0; }
+    .filelist li {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 16px;
+      align-items: center;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: var(--panel-2);
+      font-size: 14px;
+    }
+    .filelist li.working {
+      border-color: var(--accent);
+      background: rgba(99,102,241,.08);
+    }
+    .filelist li.error {
+      border-color: rgba(239,68,68,.45);
+    }
+    .file-main {
+      display: flex; align-items: center; gap: 10px; min-width: 0;
+    }
+    .file-name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-weight: 500;
+    }
+    .file-meta {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+      gap: 10px; color: var(--muted); font-size: 13px;
+    }
+    .size-line { white-space: nowrap; }
+    .size-line .arrow { opacity: .55; margin: 0 4px; }
+    .size-line .result { color: var(--text); font-weight: 600; }
+    .filelist .rm {
+      color: var(--muted); cursor: pointer; border: none; background: none;
+      font-size: 18px; line-height: 1; padding: 0 2px;
+    }
+    .filelist .rm:disabled { opacity: .35; cursor: not-allowed; }
+    .actions { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+    .actions .spacer { flex: 1; }
+    button.btn {
+      border: none; border-radius: 10px; padding: 11px 18px; font-size: 14px;
+      font-weight: 600; cursor: pointer; transition: transform .05s, opacity .15s;
+    }
+    button.btn:active { transform: translateY(1px); }
+    button.btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); color: white; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-2); }
+    .btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .pill { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .pill.good { background: rgba(34,197,94,.15); color: var(--good); }
+    .pill.warn { background: rgba(245,158,11,.15); color: var(--warn); }
+    .pill.bad { background: rgba(239,68,68,.15); color: var(--bad); }
+    .pill.muted { background: rgba(148,163,184,.12); color: var(--muted); }
+    .pill.busy { background: rgba(99,102,241,.18); color: #a5b4fc; }
+    a.dl { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+    a.dl:hover { text-decoration: underline; }
+    .status { color: var(--muted); font-size: 13px; margin-top: 12px; min-height: 18px; }
+    .spinner {
+      display: inline-block; width: 14px; height: 14px; border: 2px solid var(--muted);
+      border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite;
+      vertical-align: middle; flex-shrink: 0;
+    }
+    .spinner.inline { margin-right: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    .msg { color: var(--bad); font-size: 12px; grid-column: 1 / -1; }
+    @media (max-width: 640px) {
+      .filelist li { grid-template-columns: 1fr; }
+      .file-meta { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    function fmtKb(kb) {
+      if (kb == null || Number.isNaN(kb)) return "-";
+      return kb >= 1024 ? (kb / 1024).toFixed(2) + " MB" : kb.toFixed(1) + " KB";
+    }
+
+    function statusPill(mode, result, phase) {
+      if (phase === "queued") return <span className="pill muted">queued</span>;
+      if (phase === "working") return <span className="pill busy">working</span>;
+      if (!result) return null;
+      if (result.status === "error") return <span className="pill bad">error</span>;
+      if (result.status === "skipped") return <span className="pill muted">skipped</span>;
+      if (mode === "estimate") {
+        if (result.status === "already_ok") return <span className="pill good">already OK</span>;
+        return result.will_meet_target
+          ? <span className="pill good">fits</span>
+          : <span className="pill warn">over target</span>;
+      }
+      if (result.status === "copied") return <span className="pill good">copied</span>;
+      if (result.status === "over_target") return <span className="pill warn">smallest kept</span>;
+      return <span className="pill good">compressed</span>;
+    }
+
+    async function readNdjson(res, onEvent) {
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || ("HTTP " + res.status));
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim();
+          buffer = buffer.slice(nl + 1);
+          if (!line) continue;
+          onEvent(JSON.parse(line));
+        }
+      }
+      const tail = buffer.trim();
+      if (tail) onEvent(JSON.parse(tail));
+    }
+
+    function App() {
+      const [config, setConfig] = useState(null);
+      const [sizePreset, setSizePreset] = useState("500 KB");
+      const [target, setTarget] = useState(500);
+      const [quality, setQuality] = useState("balanced");
+      const [enhance, setEnhance] = useState(true);
+      const [files, setFiles] = useState([]);
+      // name -> { phase: idle|queued|working|done, result? }
+      const [fileState, setFileState] = useState({});
+      const [mode, setMode] = useState(null); // "estimate" | "compress"
+      const [busy, setBusy] = useState(false);
+      const [status, setStatus] = useState("");
+      const [meta, setMeta] = useState(null); // { target_kb, profile }
+      const [dragging, setDragging] = useState(false);
+      const inputRef = useRef(null);
+
+      useEffect(() => {
+        fetch("/api/config").then(r => r.json()).then(cfg => {
+          setConfig(cfg);
+          setTarget(cfg.default_target_kb);
+          if (typeof cfg.default_enhance_contrast === "boolean") {
+            setEnhance(cfg.default_enhance_contrast);
+          }
+        }).catch(() => setStatus("Could not load config."));
+      }, []);
+
+      const isCustom = sizePreset === "Custom";
+
+      const onPreset = (val) => {
+        setSizePreset(val);
+        if (val !== "Custom" && config) setTarget(config.size_presets[val]);
+      };
+
+      const addFiles = useCallback((fileList) => {
+        const incoming = Array.from(fileList);
+        setFiles(prev => {
+          const names = new Set(prev.map(f => f.name));
+          return [...prev, ...incoming.filter(f => !names.has(f.name))];
+        });
+        setFileState({});
+        setMode(null);
+        setMeta(null);
+        setStatus("");
+      }, []);
+
+      const onDrop = (e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
+      };
+
+      const removeFile = (name) => {
+        if (busy) return;
+        setFiles(prev => prev.filter(f => f.name !== name));
+        setFileState(prev => {
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+      };
+
+      const clearAll = () => {
+        if (busy) return;
+        setFiles([]);
+        setFileState({});
+        setStatus("");
+        setMode(null);
+        setMeta(null);
+      };
+
+      const downloadTokens = files
+        .map(f => fileState[f.name]?.result?.token)
+        .filter(Boolean);
+
+      const downloadAll = async () => {
+        if (!downloadTokens.length || busy) return;
+        setBusy(true);
+        setStatus("Preparing zip...");
+        try {
+          const res = await fetch("/api/download-all", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tokens: downloadTokens }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || ("HTTP " + res.status));
+          }
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "compressed_files.zip";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          setStatus("Downloaded compressed_files.zip (" + downloadTokens.length + " file(s)).");
+        } catch (e) {
+          setStatus("Error: " + e.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const run = async (endpoint) => {
+        if (!files.length || busy) return;
+        setBusy(true);
+        setMode(endpoint);
+        setMeta(null);
+        const verb = endpoint === "estimate" ? "Estimating" : "Compressing";
+        setStatus(verb + " 0/" + files.length + "...");
+        setFileState(Object.fromEntries(
+          files.map(f => [f.name, { phase: "queued", result: null }])
+        ));
+
+        const form = new FormData();
+        form.append("target", String(target));
+        form.append("quality", quality);
+        form.append("enhance_contrast", enhance ? "true" : "false");
+        files.forEach(f => form.append("files", f, f.name));
+
+        try {
+          const res = await fetch("/api/" + endpoint, { method: "POST", body: form });
+          let finalResults = [];
+          let runMeta = null;
+
+          await readNdjson(res, (ev) => {
+            if (ev.type === "start") {
+              runMeta = { target_kb: ev.target_kb, profile: ev.profile };
+              setMeta(runMeta);
+              setStatus(verb + " 0/" + ev.total + "...");
+            } else if (ev.type === "file_start") {
+              setFileState(prev => ({
+                ...prev,
+                [ev.name]: { phase: "working", result: null },
+              }));
+              setStatus(verb + " " + ev.index + "/" + ev.total + ": " + ev.name);
+            } else if (ev.type === "file_done") {
+              setFileState(prev => ({
+                ...prev,
+                [ev.result.name]: { phase: "done", result: ev.result },
+              }));
+              setStatus(verb + " " + ev.index + "/" + ev.total + " done");
+            } else if (ev.type === "done") {
+              finalResults = ev.results || [];
+              runMeta = {
+                target_kb: ev.target_kb,
+                profile: ev.profile,
+              };
+              setMeta(runMeta);
+            }
+          });
+
+          const fits = finalResults.filter(r => r.under_target ?? r.will_meet_target).length;
+          const tgt = runMeta?.target_kb ?? target;
+          const prof = runMeta?.profile ?? quality;
+          setStatus(
+            (endpoint === "estimate" ? "Estimate complete. " : "Compression complete. ") +
+            fits + "/" + finalResults.length + " under " + fmtKb(tgt) +
+            " (profile: " + prof + ")."
+          );
+        } catch (e) {
+          setStatus("Error: " + e.message);
+          setFileState(prev => {
+            const next = { ...prev };
+            for (const name of Object.keys(next)) {
+              if (next[name].phase === "queued" || next[name].phase === "working") {
+                next[name] = { phase: "idle", result: null };
+              }
+            }
+            return next;
+          });
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      return (
+        <div className="wrap">
+          <header>
+            <h1>PDF &amp; Image Compressor</h1>
+            <p>Shrink PDFs and images under a target size (e.g. 500&nbsp;KB) for government / official uploads.</p>
+          </header>
+
+          <div className="card">
+            <div className="controls">
+              <div className="field">
+                <label>Size preset</label>
+                <select value={sizePreset} onChange={e => onPreset(e.target.value)} disabled={busy}>
+                  {config && Object.keys(config.size_presets).map(k => <option key={k} value={k}>{k}</option>)}
+                  <option value="Custom">Custom</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Target (KB)</label>
+                <input type="number" min="1" value={target} disabled={!isCustom || busy}
+                       onChange={e => setTarget(Number(e.target.value))} />
+              </div>
+              <div className="field">
+                <label>Quality</label>
+                <select value={quality} onChange={e => setQuality(e.target.value)} disabled={busy}>
+                  {config && config.profiles.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={enhance} disabled={busy}
+                     onChange={e => setEnhance(e.target.checked)} />
+              Enhance contrast (fixes faded scans)
+            </label>
+          </div>
+
+          <div className="card">
+            <div
+              className={"drop" + (dragging ? " drag" : "") + (busy ? " busy" : "")}
+              onClick={() => !busy && inputRef.current && inputRef.current.click()}
+              onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+            >
+              <p><strong>Drop files here</strong> or click to browse</p>
+              <p style={{fontSize: "12px"}}>PDF, JPG, PNG, BMP, TIFF, WEBP</p>
+              <input ref={inputRef} type="file" multiple hidden disabled={busy}
+                     accept=".pdf,.jpg,.jpeg,.png,.bmp,.tiff,.tif,.webp"
+                     onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
+            </div>
+
+            {files.length > 0 && (
+              <ul className="filelist">
+                {files.map(f => {
+                  const st = fileState[f.name] || { phase: "idle", result: null };
+                  const r = st.result;
+                  const phase = st.phase;
+                  const originalKb = r
+                    ? (mode === "estimate" ? r.current_kb : r.original_kb)
+                    : f.size / 1024;
+                  const resultKb = r
+                    ? (mode === "estimate" ? r.estimated_kb : r.new_kb)
+                    : null;
+                  const liClass =
+                    phase === "working" ? "working" :
+                    (r && r.status === "error") ? "error" : "";
+
+                  return (
+                    <li key={f.name} className={liClass}>
+                      <div className="file-main">
+                        {phase === "working" && <span className="spinner inline" />}
+                        <span className="file-name" title={f.name}>{f.name}</span>
+                      </div>
+                      <div className="file-meta">
+                        <span className="size-line">
+                          {fmtKb(originalKb)}
+                          {resultKb != null && r?.status !== "error" && (
+                            <>
+                              <span className="arrow">→</span>
+                              <span className="result">
+                                {mode === "estimate" ? "~" : ""}{fmtKb(resultKb)}
+                              </span>
+                              {r.percent_saved != null && (
+                                <span> ({Math.round(r.percent_saved)}% saved)</span>
+                              )}
+                            </>
+                          )}
+                        </span>
+                        {statusPill(mode, r, phase)}
+                        {mode === "compress" && r?.token && (
+                          <a className="dl" href={"/api/download/" + r.token}>Download</a>
+                        )}
+                        <button className="rm" title="Remove" disabled={busy}
+                                onClick={() => removeFile(f.name)}>&times;</button>
+                      </div>
+                      {r?.status === "error" && r.message && (
+                        <div className="msg">{r.message}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="actions">
+              <button className="btn ghost" disabled={busy || !files.length} onClick={() => run("estimate")}>
+                Estimate sizes
+              </button>
+              <button className="btn primary" disabled={busy || !files.length} onClick={() => run("compress")}>
+                Compress
+              </button>
+              {files.length > 0 &&
+                <button className="btn ghost" disabled={busy} onClick={clearAll}>Clear</button>}
+              <span className="spacer" />
+              {mode === "compress" && downloadTokens.length > 0 && (
+                <button className="btn primary" disabled={busy} onClick={downloadAll}>
+                  Download all ({downloadTokens.length})
+                </button>
+              )}
+            </div>
+            <div className="status">
+              {busy && <span className="spinner" style={{marginRight: 8}}></span>}{status}
+            </div>
+            <p className="hint">Estimate runs a fast prediction (no files written). Compress produces downloadable files.</p>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
